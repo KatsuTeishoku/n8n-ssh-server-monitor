@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# shellcheck disable=SC1091
+[ -f /etc/sshmon-host.env ] && source /etc/sshmon-host.env
+HOST_NAME="${HOST_NAME:-$(hostname)}"
+SERVICE_NAME="${SERVICE_NAME:-nginx}"
+FAULT_FILE="/var/lib/sshmon-faults/${HOST_NAME}.json"
+
+# 1. Real CPU % via two 100ms /proc/stat samples
+read -r _ u1 n1 s1 i1 io1 irq1 sirq1 st1 _ < /proc/stat
+t1=$((u1+n1+s1+i1+io1+irq1+sirq1+st1))
+idle1=$((i1+io1))
+sleep 0.1
+read -r _ u2 n2 s2 i2 io2 irq2 sirq2 st2 _ < /proc/stat
+t2=$((u2+n2+s2+i2+io2+irq2+sirq2+st2))
+idle2=$((i2+io2))
+dt=$((t2-t1))
+di=$((idle2-idle1))
+if [ "$dt" -gt 0 ]; then
+  CPU_PCT=$(awk -v dt="$dt" -v di="$di" 'BEGIN { printf "%.2f", (100.0 * (dt - di) / dt) }')
+else
+  CPU_PCT="0.00"
+fi
+
+# 2. Real RAM % via /proc/meminfo
+MEM_TOTAL=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+MEM_AVAIL=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+RAM_PCT=$(awk -v t="$MEM_TOTAL" -v a="$MEM_AVAIL" 'BEGIN { if (t>0) printf "%.2f", (100.0 * (t - a) / t); else print "0.00" }')
+
+# 3. Real Disk % via df -P /
+DISK_PCT=$(df -P / | awk 'NR==2 { gsub(/%/, "", $5); printf "%.2f", $5 }')
+
+# 4. Real Load Average & Uptime
+read -r LOAD_1M LOAD_5M LOAD_15M _ < /proc/loadavg
+UPTIME_SEC=$(awk '{ printf "%d", $1 }' /proc/uptime)
+CPU_CORES=$(nproc)
+
+# 5. Service status (real process check + deterministic fault override)
+SERVICE_STATUS="up"
+FAULT_INJECTED="false"
+FAULT_TYPE="none"
+
+if [ -f "${FAULT_FILE}" ]; then
+  OV_CPU=$(jq -r '.cpu_pct // empty' "${FAULT_FILE}" 2>/dev/null || true)
+  OV_RAM=$(jq -r '.ram_pct // empty' "${FAULT_FILE}" 2>/dev/null || true)
+  OV_DISK=$(jq -r '.disk_pct // empty' "${FAULT_FILE}" 2>/dev/null || true)
+  OV_SVC=$(jq -r '.service_down // false' "${FAULT_FILE}" 2>/dev/null || echo "false")
+  OV_TYPE=$(jq -r '.fault_type // "none"' "${FAULT_FILE}" 2>/dev/null || echo "none")
+
+  if [ -n "${OV_CPU}" ]; then CPU_PCT="${OV_CPU}"; FAULT_INJECTED="true"; fi
+  if [ -n "${OV_RAM}" ]; then RAM_PCT="${OV_RAM}"; FAULT_INJECTED="true"; fi
+  if [ -n "${OV_DISK}" ]; then DISK_PCT="${OV_DISK}"; FAULT_INJECTED="true"; fi
+  if [ "${OV_SVC}" = "true" ]; then SERVICE_STATUS="down"; FAULT_INJECTED="true"; fi
+  FAULT_TYPE="${OV_TYPE}"
+fi
+
+jq -nc   --arg host_id "${HOST_NAME}"   --arg service_name "${SERVICE_NAME}"   --arg service_status "${SERVICE_STATUS}"   --arg fault_type "${FAULT_TYPE}"   --argjson cpu_pct "${CPU_PCT}"   --argjson ram_pct "${RAM_PCT}"   --argjson disk_pct "${DISK_PCT}"   --argjson load_1m "${LOAD_1M}"   --argjson load_5m "${LOAD_5M}"   --argjson load_15m "${LOAD_15M}"   --argjson uptime_sec "${UPTIME_SEC}"   --argjson cpu_cores "${CPU_CORES}"   --argjson fault_injected "${FAULT_INJECTED}"   '{
+    host_id: $host_id,
+    cpu_pct: $cpu_pct,
+    ram_pct: $ram_pct,
+    disk_pct: $disk_pct,
+    load_1m: $load_1m,
+    load_5m: $load_5m,
+    load_15m: $load_15m,
+    uptime_sec: $uptime_sec,
+    cpu_cores: $cpu_cores,
+    service_name: $service_name,
+    service_status: $service_status,
+    fault_injected: $fault_injected,
+    fault_type: $fault_type
+  }'

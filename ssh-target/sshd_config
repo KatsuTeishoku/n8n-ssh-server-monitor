@@ -1,0 +1,31 @@
+# Hardened OpenSSH server configuration for n8n SSH Health Monitor
+Port 22
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+PermitRootLogin no
+PasswordAuthentication no
+PermitEmptyPasswords no
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+PubkeyAuthentication yes
+AllowUsers n8nmon
+AuthorizedKeysFile /etc/ssh/authorized_keys_n8nmon
+
+StrictModes yes
+MaxAuthTries 3
+MaxSessions 10
+LoginGraceTime 20
+ClientAliveInterval 30
+ClientAliveCountMax 2
+
+X11Forwarding no
+AllowTcpForwarding no
+AllowAgentForwarding no
+PermitTunnel no
+UseDNS no
+PrintMotd no
+Subsystem sftp /usr/lib/ssh/sftp-server

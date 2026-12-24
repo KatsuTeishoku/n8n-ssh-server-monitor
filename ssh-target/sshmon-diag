@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# shellcheck disable=SC1091
+[ -f /etc/sshmon-host.env ] && source /etc/sshmon-host.env
+HOST_NAME="${HOST_NAME:-$(hostname)}"
+SERVICE_NAME="${SERVICE_NAME:-nginx}"
+FAULT_FILE="/var/lib/sshmon-faults/${HOST_NAME}.json"
+
+SERVICE_STATUS="up"
+if [ -f "${FAULT_FILE}" ]; then
+  OV_SVC=$(jq -r '.service_down // false' "${FAULT_FILE}" 2>/dev/null || echo "false")
+  if [ "${OV_SVC}" = "true" ]; then SERVICE_STATUS="down"; fi
+fi
+
+TOP_CPU=$(ps -eo pid,comm,%cpu,%mem --sort=-%cpu | awk 'NR>1 && NR<=6 {print $1, $2, $3, $4}' | jq -Rsc 'split("\n") | map(select(length>0) | split(" ") | {pid:(.[0]|tonumber), comm:.[1], cpu:(.[2]|tonumber), mem:(.[3]|tonumber)})')
+TOP_MEM=$(ps -eo pid,comm,%cpu,%mem --sort=-%mem | awk 'NR>1 && NR<=6 {print $1, $2, $3, $4}' | jq -Rsc 'split("\n") | map(select(length>0) | split(" ") | {pid:(.[0]|tonumber), comm:.[1], cpu:(.[2]|tonumber), mem:(.[3]|tonumber)})')
+DISK_SUMMARY=$(df -h / | awk 'NR==2 {printf "fs=%s size=%s used=%s avail=%s use=%s", $1, $2, $3, $4, $5}')
+MEM_SUMMARY=$(free -m | awk 'NR==2 {printf "total=%sMB used=%sMB free=%sMB avail=%sMB", $2, $3, $4, $7}')
+UPTIME_SUMMARY=$(uptime | sed 's/^ *//')
+
+jq -nc   --arg host_id "${HOST_NAME}"   --arg service_name "${SERVICE_NAME}"   --arg service_status "${SERVICE_STATUS}"   --arg disk_summary "${DISK_SUMMARY}"   --arg memory_summary "${MEM_SUMMARY}"   --arg uptime_summary "${UPTIME_SUMMARY}"   --argjson top_cpu "${TOP_CPU}"   --argjson top_mem "${TOP_MEM}"   '{
+    host_id: $host_id,
+    service_name: $service_name,
+    service_status: $service_status,
+    disk_summary: $disk_summary,
+    memory_summary: $memory_summary,
+    uptime_summary: $uptime_summary,
+    top_cpu: $top_cpu,
+    top_mem: $top_mem
+  }'
