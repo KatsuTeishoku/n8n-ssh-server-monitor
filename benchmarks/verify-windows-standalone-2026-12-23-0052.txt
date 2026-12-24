@@ -1,0 +1,19 @@
+=== Project 12 Live Verification (Linux/WSL2) ===
+  [PASS] Docker container sshmon-postgres healthy
+  [PASS] Docker container ssh-web-01 running
+  [PASS] Docker container ssh-api-02 running
+  [PASS] Docker container ssh-db-03 running
+  [PASS] Docker container sshmon-mock-sink healthy
+  [PASS] Docker container sshmon-grafana healthy
+  [PASS] Docker container sshmon-n8n healthy
+  [PASS] Postgres seeded with 3 fleet_hosts
+  [PASS] Mock Alert Sink /health returns 200 OK
+  [PASS] Grafana /api/health returns 200 OK
+  [PASS] Grafana dashboard ssh-fleet-health provisioned
+  [PASS] Workflow 01 live SSH fleet poll returns 3 hosts
+  [PASS] Workflow 02 rejects missing X-SSHMon-Token with HTTP 401
+  [PASS] Workflow 02 captures live SSH diagnostic bundle with valid token
+  [PASS] Workflow 03 watchdog returns status=ok
+  [PASS] Alert sink rejects invalid HMAC signature with HTTP 401
+  [FAIL] Ephemeral SSH private key permissions are 0600
+=== Summary: 16 passed, 1 failed ===
