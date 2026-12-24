@@ -98,7 +98,7 @@ html = rf"""<!doctype html>
   <p class="subtitle">Scheduled Ed25519 Key-Only SSH Fleet Telemetry, 2-Consecutive-Breach Flap-Guarded Alerting, Read-Only Incident Diagnostics, PostgreSQL 16 History &amp; Grafana Observability</p>
   <table class="meta-grid">
     <tr><td class="lbl">Version</td><td><strong>v1.0.0</strong> (MIT Licensed)</td><td class="lbl">Author</td><td>Jhaycee Anthony P. Acain</td></tr>
-    <tr><td class="lbl">Date (PHT)</td><td>December 21, 2026 (UTC+8)</td><td class="lbl">Repository</td><td class="mono">n8n-ssh-server-monitor</td></tr>
+    <tr><td class="lbl">Date (PHT)</td><td>December 24, 2026 (UTC+8)</td><td class="lbl">Repository</td><td class="mono">n8n-ssh-server-monitor</td></tr>
     <tr><td class="lbl">Target Platform</td><td>Windows 11 + Docker Desktop + Self-Hosted n8n (Linux/WSL2 parity)</td><td class="lbl">Verification</td><td>Live 7-Container Stack • 17/17 Bash • 7/7 PowerShell 7 • 0 Secret Hits</td></tr>
   </table>
 </div>
@@ -317,7 +317,7 @@ docker compose --profile standalone down</pre>
 <table>
   <thead><tr><th>Version</th><th>Date (PHT)</th><th>Summary of Changes</th></tr></thead>
   <tbody>
-    <tr><td class="mono"><strong>v1.0.0</strong></td><td>2026-12-21</td><td>Initial production portfolio release: 7-container Docker Compose stack (3 hardened Ed25519 OpenSSH targets, internal Postgres 16, Grafana 13, HMAC-SHA256 Alert Sink &amp; Fleet Control UI, standalone/attach n8n), Workflows 01–03, cross-platform Bash &amp; PowerShell 7 automation (0 PSScriptAnalyzer findings), live 135-probe benchmark, Playwright demo, and formal documentation.</td></tr>
+    <tr><td class="mono"><strong>v1.0.0</strong></td><td>2026-12-24</td><td>Initial production portfolio release: 7-container Docker Compose stack (3 hardened Ed25519 OpenSSH targets, internal Postgres 16, Grafana 13, HMAC-SHA256 Alert Sink &amp; Fleet Control UI, standalone/attach n8n), Workflows 01–03, cross-platform Bash &amp; PowerShell 7 automation (0 PSScriptAnalyzer findings), live 135-probe benchmark, Playwright demo, and formal documentation.</td></tr>
   </tbody>
 </table>
 
