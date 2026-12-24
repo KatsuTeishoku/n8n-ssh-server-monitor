@@ -1,0 +1,590 @@
+{
+  "id": "sshmon-wf-02",
+  "name": "02 - SSH Incident Diagnostics & Operator Ack/Resolve",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "w2-hook",
+      "name": "Webhook Incident Action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        300
+      ],
+      "webhookId": "ssh-incident-action",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssh-incident-action",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "w2-auth",
+      "name": "Verify X-SSHMon-Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json;\nconst headers = item.headers || {};\nconst token = headers['x-sshmon-token'] || headers['X-SSHMon-Token'] || '';\nconst expected = $env.SSHMON_API_TOKEN || '';\nlet ok = false;\nif (token && expected && token.length === expected.length) {\n  ok = crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected));\n}\nconst body = item.body || {};\nreturn [{\n  json: {\n    authorized: ok,\n    action: String(body.action || 'diagnose').toLowerCase(),\n    host_id: String(body.host_id || 'ssh-web-01'),\n    incident_id: body.incident_id ? Number(body.incident_id) : null,\n    operator_note: String(body.operator_note || 'Operator action via webhook'),\n    requested_by: String(body.requested_by || 'operator'),\n    _start_ms: Date.now()\n  }\n}];"
+      }
+    },
+    {
+      "id": "w2-if-auth",
+      "name": "Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-auth",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w2-401",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: \"Unauthorized: invalid or missing X-SSHMon-Token\" }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "w2-if-diag",
+      "name": "Is Diagnose Action?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-diag",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "diagnose",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w2-route-host",
+      "name": "Route Diagnostic Host",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1000,
+        120
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "ssh-web-01",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "h1",
+                    "leftValue": "={{ $json.host_id }}",
+                    "rightValue": "ssh-web-01",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "ssh-api-02",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "h2",
+                    "leftValue": "={{ $json.host_id }}",
+                    "rightValue": "ssh-api-02",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "ssh-db-03",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "h3",
+                    "leftValue": "={{ $json.host_id }}",
+                    "rightValue": "ssh-db-03",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "w2-ssh1",
+      "name": "SSH Diag ssh-web-01",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        20
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-web-01",
+          "name": "SSH ssh-web-01 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-diag",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w2-ssh2",
+      "name": "SSH Diag ssh-api-02",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        140
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-api-02",
+          "name": "SSH ssh-api-02 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-diag",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w2-ssh3",
+      "name": "SSH Diag ssh-db-03",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-db-03",
+          "name": "SSH ssh-db-03 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-diag",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w2-parse-diag",
+      "name": "Parse Diagnostic Bundle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const req = $('Verify X-SSHMon-Token').first().json;\nconst res = $input.first().json;\nconst latency = Math.max(1, Date.now() - Number(req._start_ms || Date.now()));\nlet parsed = {};\ntry { parsed = JSON.parse(String(res.stdout || '{}').trim()); } catch (e) { parsed = { error: e.message }; }\nreturn [{\n  json: {\n    incident_id: req.incident_id,\n    host_id: req.host_id,\n    requested_by: req.requested_by,\n    ssh_latency_ms: latency,\n    top_cpu_json: JSON.stringify(parsed.top_cpu || []),\n    top_mem_json: JSON.stringify(parsed.top_mem || []),\n    disk_summary: parsed.disk_summary || 'unavailable',\n    memory_summary: parsed.memory_summary || 'unavailable',\n    uptime_summary: parsed.uptime_summary || 'unavailable',\n    service_status: parsed.service_status || 'unknown',\n    raw_payload: JSON.stringify(parsed)\n  }\n}];"
+      }
+    },
+    {
+      "id": "w2-save-diag",
+      "name": "Save Diagnostic Bundle",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1700,
+        140
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "sshmon-pg-cred",
+          "name": "SSHMon Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO diagnostic_bundles (incident_id, host_id, requested_by, ssh_latency_ms, top_cpu_json, top_mem_json, disk_summary, memory_summary, uptime_summary, service_status, raw_payload)\nVALUES ($1::bigint, $2, $3, $4::numeric, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11::jsonb)\nRETURNING id, host_id, captured_at, ssh_latency_ms, service_status, memory_summary, disk_summary, uptime_summary, top_cpu_json, top_mem_json;",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id, $json.host_id, $json.requested_by, $json.ssh_latency_ms, $json.top_cpu_json, $json.top_mem_json, $json.disk_summary, $json.memory_summary, $json.uptime_summary, $json.service_status, $json.raw_payload] }}"
+        }
+      }
+    },
+    {
+      "id": "w2-resp-diag",
+      "name": "Respond Diagnostic Bundle",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        140
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "w2-ack-pg",
+      "name": "Update Incident Status",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1040,
+        380
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "sshmon-pg-cred",
+          "name": "SSHMon Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE host_incidents\nSET status = CASE WHEN $2 = 'resolve' THEN 'resolved' ELSE 'acknowledged' END,\n    acknowledged_at = CASE WHEN $2 = 'ack' THEN COALESCE(acknowledged_at, NOW()) ELSE acknowledged_at END,\n    resolved_at = CASE WHEN $2 = 'resolve' THEN NOW() ELSE resolved_at END,\n    operator_note = $3,\n    last_notified_at = NOW()\nWHERE id = COALESCE($1::bigint, (SELECT id FROM host_incidents WHERE host_id = $4 ORDER BY opened_at DESC LIMIT 1))\nRETURNING id, host_id, severity, fault_class, status, operator_note;",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id, $json.action, $json.operator_note, $json.host_id] }}"
+        }
+      }
+    },
+    {
+      "id": "w2-sign-ack",
+      "name": "Sign Ack Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        380
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.SSHMON_HMAC_SECRET || '';\nconst row = $input.first().json || {};\nconst payload = {\n  event_type: 'operator_' + (row.status || 'ack'),\n  host_id: row.host_id || 'unknown',\n  severity: row.status === 'resolved' ? 'ok' : (row.severity || 'warning'),\n  fault_class: row.fault_class || 'none',\n  incident_id: row.id || null,\n  summary: 'Incident #' + row.id + ' ' + row.status + ': ' + (row.operator_note || ''),\n  timestamp: new Date().toISOString()\n};\nconst bodyStr = JSON.stringify(payload);\nconst sig = 'sha256=' + crypto.createHmac('sha256', secret).update(bodyStr).digest('hex');\nreturn [{ json: { ...row, signed_body: bodyStr, hmac_signature: sig } }];"
+      }
+    },
+    {
+      "id": "w2-post-ack",
+      "name": "Notify Alert Sink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        380
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock-sink:8102/alerts/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-SSHMon-Signature",
+              "value": "={{ $json.hmac_signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.signed_body }}",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "w2-resp-ack",
+      "name": "Respond Ack Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1700,
+        380
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'ok', incident: $('Update Incident Status').first().json }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Incident Action": {
+      "main": [
+        [
+          {
+            "node": "Verify X-SSHMon-Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify X-SSHMon-Token": {
+      "main": [
+        [
+          {
+            "node": "Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Is Diagnose Action?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Diagnose Action?": {
+      "main": [
+        [
+          {
+            "node": "Route Diagnostic Host",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Incident Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Diagnostic Host": {
+      "main": [
+        [
+          {
+            "node": "SSH Diag ssh-web-01",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SSH Diag ssh-api-02",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SSH Diag ssh-db-03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Diag ssh-web-01": {
+      "main": [
+        [
+          {
+            "node": "Parse Diagnostic Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Diag ssh-api-02": {
+      "main": [
+        [
+          {
+            "node": "Parse Diagnostic Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Diag ssh-db-03": {
+      "main": [
+        [
+          {
+            "node": "Parse Diagnostic Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Diagnostic Bundle": {
+      "main": [
+        [
+          {
+            "node": "Save Diagnostic Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Diagnostic Bundle": {
+      "main": [
+        [
+          {
+            "node": "Respond Diagnostic Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Incident Status": {
+      "main": [
+        [
+          {
+            "node": "Sign Ack Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Ack Update": {
+      "main": [
+        [
+          {
+            "node": "Notify Alert Sink",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Alert Sink": {
+      "main": [
+        [
+          {
+            "node": "Respond Ack Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "id": "sshmon-wf-03",
+  "name": "03 - SSH Monitor Watchdog & Retention Hygiene",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "w3-sched",
+      "name": "Schedule Every 5 Min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        120,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "w3-hook",
+      "name": "Webhook Trigger Watchdog",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        340
+      ],
+      "webhookId": "ssh-watchdog",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssh-watchdog",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "w3-pg-check",
+      "name": "Check Heartbeat & Purge Old Samples",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        380,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "sshmon-pg-cred",
+          "name": "SSHMon Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH purged AS (\n  DELETE FROM host_health_samples\n  WHERE collected_at < NOW() - ($1::int || ' days')::interval\n  RETURNING id\n),\nlatest_per_host AS (\n  SELECT DISTINCT ON (host_id) host_id, ssh_ok, collected_at\n  FROM host_health_samples\n  ORDER BY host_id, collected_at DESC\n)\nSELECT\n  COALESCE(EXTRACT(EPOCH FROM (NOW() - (SELECT MAX(collected_at) FROM host_health_samples)))::numeric(10,2), 9999) AS latest_sample_age_sec,\n  (SELECT COUNT(*)::int FROM fleet_hosts WHERE enabled = TRUE) AS hosts_total,\n  (SELECT COUNT(*)::int FROM latest_per_host WHERE ssh_ok = TRUE) AS hosts_reachable,\n  (SELECT COUNT(*)::int FROM purged) AS purged_samples;",
+        "options": {
+          "queryReplacement": "={{ [Number($env.SAMPLE_RETENTION_DAYS || 30)] }}"
+        }
+      }
+    },
+    {
+      "id": "w3-sink",
+      "name": "Probe Alert Sink /health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "GET",
+        "url": "http://mock-sink:8102/health",
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-eval",
+      "name": "Evaluate Watchdog Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        260
+      ],
+      "parameters": {
+        "jsCode": "const db = $('Check Heartbeat & Purge Old Samples').first().json;\nconst sink = $input.first().json;\nconst age = Number(db.latest_sample_age_sec ?? 9999);\nconst fresh = age <= 180;\nconst httpStatus = Number(sink.statusCode || (sink.error ? 503 : 200));\nconst sinkOk = httpStatus === 200;\nconst reachable = Number(db.hosts_reachable || 0);\nconst total = Number(db.hosts_total || 3);\n\nlet status = 'ok';\nconst notes = [];\nif (!sinkOk) { status = 'critical'; notes.push('alert sink HTTP ' + httpStatus); }\nif (!fresh) { status = 'critical'; notes.push('collector heartbeat stale (' + age + 's)'); }\nif (reachable < total) { status = status === 'ok' ? 'degraded' : status; notes.push(reachable + '/' + total + ' SSH hosts reachable'); }\nif (notes.length === 0) notes.push('All systems healthy');\n\nreturn [{\n  json: {\n    collector_fresh: fresh,\n    latest_sample_age_sec: age,\n    sink_healthy: sinkOk,\n    sink_http_status: httpStatus,\n    hosts_reachable: reachable,\n    hosts_total: total,\n    purged_samples: Number(db.purged_samples || 0),\n    status,\n    details: notes.join('; ')\n  }\n}];"
+      }
+    },
+    {
+      "id": "w3-log",
+      "name": "Insert Watchdog Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1100,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "sshmon-pg-cred",
+          "name": "SSHMon Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO watchdog_runs (collector_fresh, latest_sample_age_sec, sink_healthy, sink_http_status, hosts_reachable, hosts_total, purged_samples, status, details)\nVALUES ($1::boolean, $2::numeric, $3::boolean, $4::int, $5::int, $6::int, $7::int, $8, $9)\nRETURNING id, checked_at, collector_fresh, latest_sample_age_sec, sink_healthy, sink_http_status, hosts_reachable, hosts_total, purged_samples, status, details;",
+        "options": {
+          "queryReplacement": "={{ [$json.collector_fresh, $json.latest_sample_age_sec, $json.sink_healthy, $json.sink_http_status, $json.hosts_reachable, $json.hosts_total, $json.purged_samples, $json.status, $json.details] }}"
+        }
+      }
+    },
+    {
+      "id": "w3-resp",
+      "name": "Respond Watchdog Status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        260
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Every 5 Min": {
+      "main": [
+        [
+          {
+            "node": "Check Heartbeat & Purge Old Samples",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger Watchdog": {
+      "main": [
+        [
+          {
+            "node": "Check Heartbeat & Purge Old Samples",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Heartbeat & Purge Old Samples": {
+      "main": [
+        [
+          {
+            "node": "Probe Alert Sink /health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probe Alert Sink /health": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Watchdog Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Watchdog Status": {
+      "main": [
+        [
+          {
+            "node": "Insert Watchdog Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Watchdog Run": {
+      "main": [
+        [
+          {
+            "node": "Respond Watchdog Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

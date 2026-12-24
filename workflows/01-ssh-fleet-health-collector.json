@@ -1,0 +1,583 @@
+{
+  "id": "sshmon-wf-01",
+  "name": "01 - SSH Fleet Health Collector & Flap-Guarded Alerting",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "w1-sched",
+      "name": "Schedule Every 1 Min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        120,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "w1-hook",
+      "name": "Webhook Trigger Poll",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        380
+      ],
+      "webhookId": "ssh-health-poll",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ssh-health-poll",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "w1-init",
+      "name": "Init Poll Cycle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const now = Date.now();\nreturn [{ json: { poll_cycle_id: 'poll-' + now + '-' + Math.floor(Math.random()*1000), cycle_start_ms: now } }];"
+      }
+    },
+    {
+      "id": "w1-m1",
+      "name": "Prep ssh-web-01",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{ json: { _poll_cycle_id: c.poll_cycle_id, _cycle_start_ms: c.cycle_start_ms, _host_id: 'ssh-web-01', _service_name: 'nginx', _ssh_start_ms: Date.now() } }];"
+      }
+    },
+    {
+      "id": "w1-ssh1",
+      "name": "SSH Probe ssh-web-01",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        800,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-web-01",
+          "name": "SSH ssh-web-01 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-probe",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w1-t1",
+      "name": "Tag ssh-web-01",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Prep ssh-web-01').first().json;\nconst res = $input.first().json;\nconst ssh_latency_ms = Math.max(1, Date.now() - Number(meta._ssh_start_ms || Date.now()));\nreturn [{ json: { ...meta, ...res, _ssh_latency_ms: ssh_latency_ms } }];"
+      }
+    },
+    {
+      "id": "w1-m2",
+      "name": "Prep ssh-api-02",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{ json: { _poll_cycle_id: c.poll_cycle_id, _cycle_start_ms: c.cycle_start_ms, _host_id: 'ssh-api-02', _service_name: 'api-worker', _ssh_start_ms: Date.now() } }];"
+      }
+    },
+    {
+      "id": "w1-ssh2",
+      "name": "SSH Probe ssh-api-02",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        800,
+        280
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-api-02",
+          "name": "SSH ssh-api-02 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-probe",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w1-t2",
+      "name": "Tag ssh-api-02",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Prep ssh-api-02').first().json;\nconst res = $input.first().json;\nconst ssh_latency_ms = Math.max(1, Date.now() - Number(meta._ssh_start_ms || Date.now()));\nreturn [{ json: { ...meta, ...res, _ssh_latency_ms: ssh_latency_ms } }];"
+      }
+    },
+    {
+      "id": "w1-m3",
+      "name": "Prep ssh-db-03",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        460
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nreturn [{ json: { _poll_cycle_id: c.poll_cycle_id, _cycle_start_ms: c.cycle_start_ms, _host_id: 'ssh-db-03', _service_name: 'postgres-exporter', _ssh_start_ms: Date.now() } }];"
+      }
+    },
+    {
+      "id": "w1-ssh3",
+      "name": "SSH Probe ssh-db-03",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        800,
+        460
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "sshmon-ssh-db-03",
+          "name": "SSH ssh-db-03 (Ed25519)"
+        }
+      },
+      "parameters": {
+        "resource": "command",
+        "operation": "execute",
+        "command": "/usr/local/bin/sshmon-probe",
+        "authentication": "privateKey"
+      }
+    },
+    {
+      "id": "w1-t3",
+      "name": "Tag ssh-db-03",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        460
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Prep ssh-db-03').first().json;\nconst res = $input.first().json;\nconst ssh_latency_ms = Math.max(1, Date.now() - Number(meta._ssh_start_ms || Date.now()));\nreturn [{ json: { ...meta, ...res, _ssh_latency_ms: ssh_latency_ms } }];"
+      }
+    },
+    {
+      "id": "w1-merge",
+      "name": "Merge Fleet Probes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1240,
+        280
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      }
+    },
+    {
+      "id": "w1-eval",
+      "name": "Evaluate Thresholds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst cpuWarn = Number($env.CPU_WARN_PCT || 75);\nconst cpuCrit = Number($env.CPU_CRIT_PCT || 85);\nconst ramWarn = Number($env.RAM_WARN_PCT || 75);\nconst ramCrit = Number($env.RAM_CRIT_PCT || 85);\nconst diskWarn = Number($env.DISK_WARN_PCT || 80);\nconst diskCrit = Number($env.DISK_CRIT_PCT || 85);\n\nconst out = [];\nfor (const item of items) {\n  const j = item.json || {};\n  const hostId = j._host_id || 'unknown';\n  const pollCycleId = j._poll_cycle_id || ('cycle-' + Date.now());\n  const cycleStartMs = Number(j._cycle_start_ms || Date.now());\n  const sshStartMs = Number(j._ssh_start_ms || Date.now());\n  const sshLatencyMs = Number(j._ssh_latency_ms || Math.max(1, Date.now() - sshStartMs));\n\n  let sshOk = false;\n  let cpuPct = null, ramPct = null, diskPct = null;\n  let load1 = null, load5 = null, load15 = null, uptimeSec = null;\n  let serviceName = j._service_name || 'unknown';\n  let serviceStatus = 'unknown';\n  let overallStatus = 'critical';\n  let faultClass = 'ssh_unreachable';\n  let errorMsg = null;\n\n  if (j.error || (!j.stdout && j.code !== 0)) {\n    sshOk = false;\n    errorMsg = typeof j.error === 'string' ? j.error : (j.error?.message || j.stderr || 'SSH connection failed');\n  } else {\n    try {\n      const parsed = JSON.parse(String(j.stdout || '').trim());\n      sshOk = true;\n      cpuPct = Number(parsed.cpu_pct);\n      ramPct = Number(parsed.ram_pct);\n      diskPct = Number(parsed.disk_pct);\n      load1 = Number(parsed.load_1m);\n      load5 = Number(parsed.load_5m);\n      load15 = Number(parsed.load_15m);\n      uptimeSec = Number(parsed.uptime_sec);\n      serviceName = parsed.service_name || serviceName;\n      serviceStatus = parsed.service_status || 'up';\n\n      overallStatus = 'ok';\n      faultClass = 'none';\n\n      if (serviceStatus !== 'up') {\n        overallStatus = 'critical';\n        faultClass = 'service_down';\n      } else if (cpuPct >= cpuCrit) {\n        overallStatus = 'critical';\n        faultClass = 'high_cpu';\n      } else if (ramPct >= ramCrit) {\n        overallStatus = 'critical';\n        faultClass = 'high_ram';\n      } else if (diskPct >= diskCrit) {\n        overallStatus = 'critical';\n        faultClass = 'high_disk';\n      } else if (cpuPct >= cpuWarn) {\n        overallStatus = 'warning';\n        faultClass = 'high_cpu';\n      } else if (ramPct >= ramWarn) {\n        overallStatus = 'warning';\n        faultClass = 'high_ram';\n      } else if (diskPct >= diskWarn) {\n        overallStatus = 'warning';\n        faultClass = 'high_disk';\n      }\n    } catch (e) {\n      sshOk = false;\n      overallStatus = 'critical';\n      faultClass = 'ssh_unreachable';\n      errorMsg = 'Invalid probe JSON: ' + e.message;\n    }\n  }\n\n  const summary = !sshOk\n    ? hostId + ' SSH unreachable (' + (errorMsg || 'connection refused') + ')'\n    : faultClass === 'service_down'\n      ? hostId + ' critical service ' + serviceName + ' is DOWN'\n      : faultClass !== 'none'\n        ? hostId + ' ' + faultClass + ' breach (CPU=' + cpuPct + '% RAM=' + ramPct + '% Disk=' + diskPct + '%)'\n        : hostId + ' healthy (CPU=' + cpuPct + '% RAM=' + ramPct + '% Disk=' + diskPct + '%)';\n\n  out.push({\n    json: {\n      poll_cycle_id: pollCycleId,\n      cycle_start_ms: cycleStartMs,\n      host_id: hostId,\n      ssh_ok: sshOk,\n      ssh_latency_ms: sshLatencyMs,\n      cpu_pct: cpuPct,\n      ram_pct: ramPct,\n      disk_pct: diskPct,\n      load_1m: load1,\n      load_5m: load5,\n      load_15m: load15,\n      uptime_sec: uptimeSec,\n      service_name: serviceName,\n      service_status: serviceStatus,\n      overall_status: overallStatus,\n      fault_class: faultClass,\n      error_message: errorMsg,\n      summary\n    }\n  });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "w1-pg",
+      "name": "Persist Sample & Flap Guard",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1680,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "sshmon-pg-cred",
+          "name": "SSHMon Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ins_sample AS (\n  INSERT INTO host_health_samples (\n    poll_cycle_id, host_id, ssh_ok, ssh_latency_ms,\n    cpu_pct, ram_pct, disk_pct, load_1m, load_5m, load_15m,\n    uptime_sec, service_name, service_status, overall_status, fault_class, error_message\n  )\n  VALUES (\n    $1, $2, $3::boolean, $4::numeric,\n    $5::numeric, $6::numeric, $7::numeric, $8::numeric, $9::numeric, $10::numeric,\n    $11::bigint, $12, $13, $14, $15, $16\n  )\n  RETURNING id AS sample_id\n),\nprev_flap AS (\n  SELECT consecutive_breaches, last_alert_at\n  FROM host_flap_state\n  WHERE host_id = $2\n),\nupd_flap AS (\n  INSERT INTO host_flap_state (host_id, consecutive_breaches, last_fault_class, last_status, updated_at)\n  VALUES (\n    $2,\n    CASE WHEN $14 IN ('warning', 'critical') THEN 1 ELSE 0 END,\n    $15,\n    $14,\n    NOW()\n  )\n  ON CONFLICT (host_id) DO UPDATE SET\n    consecutive_breaches = CASE\n      WHEN $14 IN ('warning', 'critical') THEN host_flap_state.consecutive_breaches + 1\n      ELSE 0\n    END,\n    last_fault_class = $15,\n    last_status = $14,\n    updated_at = NOW()\n  RETURNING consecutive_breaches, last_alert_at\n),\nexisting_open AS (\n  SELECT id FROM host_incidents\n  WHERE host_id = $2 AND status IN ('open', 'acknowledged')\n  ORDER BY opened_at DESC\n  LIMIT 1\n),\nopened_inc AS (\n  INSERT INTO host_incidents (host_id, severity, fault_class, summary, status, alert_sent, last_notified_at)\n  SELECT $2, $14, $15, $17, 'open', TRUE, NOW()\n  FROM upd_flap u\n  WHERE $14 IN ('warning', 'critical')\n    AND u.consecutive_breaches >= $18::int\n    AND NOT EXISTS (SELECT 1 FROM existing_open)\n    AND (u.last_alert_at IS NULL OR EXTRACT(EPOCH FROM (NOW() - u.last_alert_at)) >= $19::int)\n  RETURNING id\n),\nmark_alert_ts AS (\n  UPDATE host_flap_state\n  SET last_alert_at = NOW()\n  WHERE host_id = $2 AND EXISTS (SELECT 1 FROM opened_inc)\n  RETURNING host_id\n),\nresolved_inc AS (\n  UPDATE host_incidents\n  SET status = 'resolved', resolved_at = NOW(), recovery_sent = TRUE, last_notified_at = NOW()\n  WHERE host_id = $2 AND status IN ('open', 'acknowledged') AND $14 = 'ok'\n  RETURNING id\n)\nSELECT\n  (SELECT sample_id FROM ins_sample) AS sample_id,\n  $1::text AS poll_cycle_id,\n  $2::text AS host_id,\n  $3::boolean AS ssh_ok,\n  $4::numeric AS ssh_latency_ms,\n  $14::text AS overall_status,\n  $15::text AS fault_class,\n  $17::text AS summary,\n  (SELECT consecutive_breaches FROM upd_flap) AS consecutive_breaches,\n  COALESCE((SELECT id FROM opened_inc), (SELECT id FROM resolved_inc), (SELECT id FROM existing_open)) AS incident_id,\n  CASE\n    WHEN EXISTS (SELECT 1 FROM opened_inc) THEN 'send_alert'\n    WHEN EXISTS (SELECT 1 FROM resolved_inc) THEN 'send_recovery'\n    WHEN $14 IN ('warning', 'critical') AND (SELECT consecutive_breaches FROM upd_flap) < $18::int THEN 'suppressed_flap_guard'\n    WHEN $14 IN ('warning', 'critical') THEN 'suppressed_cooldown'\n    ELSE 'none'\n  END AS alert_action;",
+        "options": {
+          "queryReplacement": "={{ [$json.poll_cycle_id, $json.host_id, $json.ssh_ok, $json.ssh_latency_ms, $json.cpu_pct, $json.ram_pct, $json.disk_pct, $json.load_1m, $json.load_5m, $json.load_15m, $json.uptime_sec, $json.service_name, $json.service_status, $json.overall_status, $json.fault_class, $json.error_message, $json.summary, Number($env.FLAP_CONSECUTIVE_BREACHES || 2), Number($env.ALERT_COOLDOWN_SECONDS || 300)] }}"
+        }
+      }
+    },
+    {
+      "id": "w1-sign",
+      "name": "Sign HMAC Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.SSHMON_HMAC_SECRET || '';\nconst items = $input.all();\nconst out = [];\nfor (const item of items) {\n  const j = item.json;\n  const shouldSend = j.alert_action === 'send_alert' || j.alert_action === 'send_recovery';\n  let bodyStr = '';\n  let sig = '';\n  if (shouldSend) {\n    const payload = {\n      event_type: j.alert_action === 'send_recovery' ? 'recovery' : 'alert',\n      host_id: j.host_id,\n      severity: j.alert_action === 'send_recovery' ? 'ok' : j.overall_status,\n      fault_class: j.fault_class,\n      incident_id: j.incident_id,\n      consecutive_breaches: j.consecutive_breaches,\n      summary: j.alert_action === 'send_recovery'\n        ? j.host_id + ' RECOVERED (incident #' + j.incident_id + ' resolved)'\n        : j.summary,\n      poll_cycle_id: j.poll_cycle_id,\n      timestamp: new Date().toISOString()\n    };\n    bodyStr = JSON.stringify(payload);\n    sig = 'sha256=' + crypto.createHmac('sha256', secret).update(bodyStr).digest('hex');\n  }\n  out.push({\n    json: {\n      ...j,\n      should_send: shouldSend,\n      signed_body: bodyStr,\n      hmac_signature: sig\n    }\n  });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "w1-if",
+      "name": "Should Dispatch Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2120,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-send",
+              "leftValue": "={{ $json.should_send }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w1-send",
+      "name": "Dispatch HMAC Alert Sink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        180
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock-sink:8102/alerts/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-SSHMon-Signature",
+              "value": "={{ $json.hmac_signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.signed_body }}",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "w1-summarize",
+      "name": "Build Poll Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        380
+      ],
+      "parameters": {
+        "jsCode": "const signed = $('Sign HMAC Alerts').all().map(i => i.json);\nconst init = $('Init Poll Cycle').first().json;\nreturn [{\n  json: {\n    status: 'ok',\n    poll_cycle_id: init.poll_cycle_id,\n    cycle_duration_ms: Math.max(1, Date.now() - Number(init.cycle_start_ms)),\n    hosts_polled: signed.length,\n    hosts: signed.map(s => ({\n      host_id: s.host_id,\n      ssh_ok: s.ssh_ok,\n      ssh_latency_ms: Number(s.ssh_latency_ms),\n      overall_status: s.overall_status,\n      fault_class: s.fault_class,\n      consecutive_breaches: Number(s.consecutive_breaches),\n      alert_action: s.alert_action,\n      incident_id: s.incident_id\n    }))\n  }\n}];"
+      }
+    },
+    {
+      "id": "w1-resp",
+      "name": "Respond Poll Summary",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2560,
+        380
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Every 1 Min": {
+      "main": [
+        [
+          {
+            "node": "Init Poll Cycle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger Poll": {
+      "main": [
+        [
+          {
+            "node": "Init Poll Cycle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Poll Cycle": {
+      "main": [
+        [
+          {
+            "node": "Prep ssh-web-01",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep ssh-api-02",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep ssh-db-03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep ssh-web-01": {
+      "main": [
+        [
+          {
+            "node": "SSH Probe ssh-web-01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Probe ssh-web-01": {
+      "main": [
+        [
+          {
+            "node": "Tag ssh-web-01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag ssh-web-01": {
+      "main": [
+        [
+          {
+            "node": "Merge Fleet Probes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep ssh-api-02": {
+      "main": [
+        [
+          {
+            "node": "SSH Probe ssh-api-02",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Probe ssh-api-02": {
+      "main": [
+        [
+          {
+            "node": "Tag ssh-api-02",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag ssh-api-02": {
+      "main": [
+        [
+          {
+            "node": "Merge Fleet Probes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Prep ssh-db-03": {
+      "main": [
+        [
+          {
+            "node": "SSH Probe ssh-db-03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SSH Probe ssh-db-03": {
+      "main": [
+        [
+          {
+            "node": "Tag ssh-db-03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag ssh-db-03": {
+      "main": [
+        [
+          {
+            "node": "Merge Fleet Probes",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Fleet Probes": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Persist Sample & Flap Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Sample & Flap Guard": {
+      "main": [
+        [
+          {
+            "node": "Sign HMAC Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign HMAC Alerts": {
+      "main": [
+        [
+          {
+            "node": "Should Dispatch Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Poll Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Dispatch Alert?": {
+      "main": [
+        [
+          {
+            "node": "Dispatch HMAC Alert Sink",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Poll Summary": {
+      "main": [
+        [
+          {
+            "node": "Respond Poll Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
