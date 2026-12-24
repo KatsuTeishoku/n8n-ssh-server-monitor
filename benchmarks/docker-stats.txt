@@ -1,0 +1,8 @@
+NAME               CPU %     MEM USAGE / LIMIT     MEM %
+sshmon-postgres    0.01%     37.12MiB / 15.63GiB   0.23%
+ssh-web-01         0.31%     3.32MiB / 15.63GiB    0.02%
+ssh-api-02         0.39%     3.312MiB / 15.63GiB   0.02%
+ssh-db-03          0.38%     3.883MiB / 15.63GiB   0.02%
+sshmon-mock-sink   7.66%     38.04MiB / 15.63GiB   0.24%
+sshmon-grafana     0.28%     145.6MiB / 15.63GiB   0.91%
+sshmon-n8n         0.22%     514.4MiB / 15.63GiB   3.21%

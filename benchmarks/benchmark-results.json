@@ -1,0 +1,173 @@
+{
+  "project": "n8n-ssh-server-monitor",
+  "version": "1.0.0",
+  "started_at_utc": "2026-12-21T05:00:36.577927+00:00",
+  "finished_at_utc": "2026-12-21T05:02:05.263689+00:00",
+  "poll_benchmark": {
+    "cycles": 45,
+    "hosts_per_cycle": 3,
+    "total_ssh_probes": 135,
+    "successful_ssh_probes": 135,
+    "capture_rate_pct": 100.0,
+    "elapsed_seconds": 52.77,
+    "throughput_probes_per_sec": 2.56,
+    "ssh_probe_latency_ms": {
+      "min": 357.0,
+      "p50": 369.0,
+      "p95": 377.3,
+      "max": 382.0,
+      "mean": 369.11
+    },
+    "poll_cycle_latency_ms": {
+      "min": 1150.43,
+      "p50": 1169.96,
+      "p95": 1192.71,
+      "max": 1203.89,
+      "mean": 1172.49
+    },
+    "postgres_insert_latency_ms": {
+      "p50": 83.17,
+      "p95": 99.13,
+      "mean": 81.4
+    }
+  },
+  "fault_detection_accuracy": {
+    "total_host_evaluations": 18,
+    "true_positives": 5,
+    "true_negatives": 13,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision_pct": 100.0,
+    "recall_pct": 100.0,
+    "accuracy_pct": 100.0,
+    "scenarios": [
+      {
+        "host_id": "ssh-web-01",
+        "injected_fault": "high_cpu",
+        "expected_class": "high_cpu",
+        "observed_class": "high_cpu",
+        "observed_status": "critical",
+        "matched": true
+      },
+      {
+        "host_id": "ssh-api-02",
+        "injected_fault": "high_ram",
+        "expected_class": "high_ram",
+        "observed_class": "high_ram",
+        "observed_status": "critical",
+        "matched": true
+      },
+      {
+        "host_id": "ssh-db-03",
+        "injected_fault": "high_disk",
+        "expected_class": "high_disk",
+        "observed_class": "high_disk",
+        "observed_status": "critical",
+        "matched": true
+      },
+      {
+        "host_id": "ssh-web-01",
+        "injected_fault": "service_down",
+        "expected_class": "service_down",
+        "observed_class": "service_down",
+        "observed_status": "critical",
+        "matched": true
+      },
+      {
+        "host_id": "ssh-db-03",
+        "injected_fault": "ssh_unreachable",
+        "expected_class": "ssh_unreachable",
+        "observed_class": "ssh_unreachable",
+        "observed_status": "critical",
+        "matched": true
+      },
+      {
+        "host_id": "ssh-api-02",
+        "injected_fault": "none",
+        "expected_class": "none",
+        "observed_class": "none",
+        "observed_status": "ok",
+        "matched": true
+      }
+    ]
+  },
+  "flap_guard_and_dedupe": {
+    "transient_spike_action": "suppressed_flap_guard",
+    "transient_spike_alerts_sent": 0,
+    "false_positive_suppression_pct": 100.0,
+    "sustained_poll1_action": "suppressed_flap_guard",
+    "sustained_poll2_action": "send_alert",
+    "sustained_poll3_action": "suppressed_cooldown",
+    "sustained_poll4_action": "suppressed_cooldown",
+    "sustained_alerts_sent": 1,
+    "duplicate_alerts_during_cooldown": 0,
+    "recovery_action": "send_recovery",
+    "recovery_notifications_sent": 1,
+    "all_alerts_hmac_verified": true
+  },
+  "security_tests": {
+    "wf02_missing_token_http": 401,
+    "wf02_invalid_token_http": 401,
+    "sink_invalid_hmac_http": 401,
+    "ssh_password_auth_rejected": true,
+    "ssh_password_stderr": ""
+  },
+  "diagnostic_and_ack": {
+    "diagnose_http": 200,
+    "diagnose_e2e_ms": 298.47,
+    "diagnostic_bundle_id": "4",
+    "host_id": "ssh-web-01",
+    "memory_summary": "total=16002MB used=2994MB free=6770MB avail=13007MB",
+    "disk_summary": "fs=overlay size=128G used=14G avail=115G use=11%",
+    "ack_http": 200,
+    "ack_incident_id": "2",
+    "ack_status": "acknowledged"
+  },
+  "watchdog_outage_recovery": {
+    "outage_detected": true,
+    "outage_status": "critical",
+    "outage_http_status": 503,
+    "recovered": true,
+    "recovery_detection_sec": 0.031
+  },
+  "resources": {
+    "total_ram_mib": 745.79,
+    "containers": [
+      {
+        "container": "sshmon-postgres",
+        "mem_mib": 37.13,
+        "cpu_pct": "0.51%"
+      },
+      {
+        "container": "ssh-web-01",
+        "mem_mib": 3.39,
+        "cpu_pct": "0.33%"
+      },
+      {
+        "container": "ssh-api-02",
+        "mem_mib": 3.31,
+        "cpu_pct": "0.41%"
+      },
+      {
+        "container": "ssh-db-03",
+        "mem_mib": 3.93,
+        "cpu_pct": "0.34%"
+      },
+      {
+        "container": "sshmon-mock-sink",
+        "mem_mib": 38.04,
+        "cpu_pct": "0.10%"
+      },
+      {
+        "container": "sshmon-grafana",
+        "mem_mib": 145.6,
+        "cpu_pct": "0.38%"
+      },
+      {
+        "container": "sshmon-n8n",
+        "mem_mib": 514.4,
+        "cpu_pct": "0.15%"
+      }
+    ]
+  }
+}
