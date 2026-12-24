@@ -1,0 +1,355 @@
+{
+  "uid": "ssh-fleet-health",
+  "title": "SSH Server Fleet Health Monitor",
+  "tags": [
+    "n8n",
+    "ssh",
+    "monitoring",
+    "postgres"
+  ],
+  "timezone": "Asia/Manila",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Hosts Monitored",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*)::int AS value FROM fleet_hosts WHERE enabled = TRUE;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total SSH Probes",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*)::int AS value FROM host_health_samples;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "SSH Success Rate",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE ssh_ok) / NULLIF(COUNT(*),0), 1), 100) AS value FROM host_health_samples;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Avg SSH Latency",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(AVG(ssh_latency_ms)::numeric, 1), 0) AS value FROM host_health_samples WHERE ssh_ok = TRUE;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 1
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Open Incidents",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*)::int AS value FROM host_incidents WHERE status IN ('open', 'acknowledged');"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Watchdog Runs",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*)::int AS value FROM watchdog_runs;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "CPU Utilization (%) by Host",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT collected_at AS time, host_id AS metric, cpu_pct::float AS value FROM host_health_samples WHERE $__timeFilter(collected_at) AND cpu_pct IS NOT NULL ORDER BY collected_at;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Memory Utilization (%) by Host",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT collected_at AS time, host_id AS metric, ram_pct::float AS value FROM host_health_samples WHERE $__timeFilter(collected_at) AND ram_pct IS NOT NULL ORDER BY collected_at;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Disk Utilization (%) by Host",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT collected_at AS time, host_id AS metric, disk_pct::float AS value FROM host_health_samples WHERE $__timeFilter(collected_at) AND disk_pct IS NOT NULL ORDER BY collected_at;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "SSH Probe Latency (ms) by Host",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT collected_at AS time, host_id AS metric, ssh_latency_ms::float AS value FROM host_health_samples WHERE $__timeFilter(collected_at) ORDER BY collected_at;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Latest Fleet Status",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (host_id) host_id, ssh_ok, cpu_pct, ram_pct, disk_pct, service_name, service_status, overall_status, fault_class, ssh_latency_ms, collected_at FROM host_health_samples ORDER BY host_id, collected_at DESC;"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Recent Flap-Guarded Incidents",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "sshmon-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT id, host_id, severity, fault_class, status, summary, opened_at, resolved_at FROM host_incidents ORDER BY opened_at DESC LIMIT 15;"
+        }
+      ]
+    }
+  ]
+}

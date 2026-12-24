@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: SSHMon Dashboards
+    orgId: 1
+    folder: SSH Server Monitor
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards
