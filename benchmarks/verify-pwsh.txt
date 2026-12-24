@@ -1,0 +1,9 @@
+=== Project 12 Live Verification (PowerShell 7) ===
+  [PASS] Mock Alert Sink /health returns 200 OK
+  [PASS] Grafana /api/health returns 200 OK
+  [PASS] n8n /healthz returns 200 OK
+  [PASS] Workflow 01 live SSH fleet poll returns 3 healthy hosts
+  [PASS] Workflow 02 rejects missing token with HTTP 401
+  [PASS] Workflow 02 captures live SSH diagnostic bundle with valid token
+  [PASS] Workflow 03 watchdog returns status=ok
+=== Summary: 7 passed, 0 failed ===

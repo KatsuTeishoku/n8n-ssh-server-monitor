@@ -1,0 +1,1 @@
+PSScriptAnalyzer: 0 findings across all .ps1 scripts
