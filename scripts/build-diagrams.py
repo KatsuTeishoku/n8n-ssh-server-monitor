@@ -100,7 +100,7 @@ WORKFLOW_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540"
   <text x="259" y="345" class="txt-sm">diagnose | ack | 401</text>
 
   <rect x="358" y="296" width="180" height="36" class="box"/>
-  <text x="448" y="313" class="txt">SSH: /usr/local/bin/sshmon-diag</text>
+  <text x="448" y="313" class="txt">SSH: sshmon-diag</text>
   <text x="448" y="326" class="txt-sm">Top 5 CPU/RAM, df -h, free -m</text>
 
   <rect x="358" y="342" width="180" height="36" class="box"/>

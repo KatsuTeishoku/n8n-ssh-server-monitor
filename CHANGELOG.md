@@ -4,6 +4,7 @@ All notable changes to **n8n Server Health Monitor over SSH** are documented her
 
 ## [1.0.0] - 2026-12-21 (PHT)
 ### Fixed (2026-12-23)
+- Redrew the architecture diagrams so text stays inside its boxes and connector lines no longer cut through them. The deck and PDF report use the corrected versions.
 - `bootstrap.sh` and `bootstrap.ps1` now wait for `/healthz/readiness`, so the import no longer collides with the first database migration.
 - Both scripts now delete the copied credentials and workflow files as `root`. On Windows the old cleanup failed and left the SSH key and database password in the container.
 - Added `.gitattributes` so Windows clones keep LF line endings in the container scripts.
