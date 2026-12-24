@@ -1,0 +1,214 @@
+name: n8n-ssh-server-monitor
+
+networks:
+  sshmon_net:
+    name: sshmon_net
+    driver: bridge
+
+volumes:
+  sshmon_pg_data:
+  sshmon_grafana_data:
+  sshmon_n8n_data:
+  sshmon_fault_state:
+
+services:
+  sshmon-postgres:
+    image: postgres:16-alpine
+    container_name: sshmon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sshmon}
+      POSTGRES_USER: ${POSTGRES_USER:-sshmon_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TZ: ${TZ:-Asia/Manila}
+    volumes:
+      - sshmon_pg_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sshmon_admin} -d ${POSTGRES_DB:-sshmon}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  ssh-web-01:
+    build:
+      context: ./ssh-target
+    image: sshmon-target:1.0.0
+    container_name: ssh-web-01
+    hostname: ssh-web-01
+    restart: unless-stopped
+    environment:
+      HOST_NAME: ssh-web-01
+      SERVICE_NAME: nginx
+      TZ: ${TZ:-Asia/Manila}
+    volumes:
+      - ./.runtime/ssh/id_ed25519.pub:/run/ssh-pubkey/id_ed25519.pub:ro
+      - sshmon_fault_state:/var/lib/sshmon-faults:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null || test -f /var/lib/sshmon-faults/ssh-web-01.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ssh-api-02:
+    build:
+      context: ./ssh-target
+    image: sshmon-target:1.0.0
+    container_name: ssh-api-02
+    hostname: ssh-api-02
+    restart: unless-stopped
+    environment:
+      HOST_NAME: ssh-api-02
+      SERVICE_NAME: api-worker
+      TZ: ${TZ:-Asia/Manila}
+    volumes:
+      - ./.runtime/ssh/id_ed25519.pub:/run/ssh-pubkey/id_ed25519.pub:ro
+      - sshmon_fault_state:/var/lib/sshmon-faults:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null || test -f /var/lib/sshmon-faults/ssh-api-02.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ssh-db-03:
+    build:
+      context: ./ssh-target
+    image: sshmon-target:1.0.0
+    container_name: ssh-db-03
+    hostname: ssh-db-03
+    restart: unless-stopped
+    environment:
+      HOST_NAME: ssh-db-03
+      SERVICE_NAME: postgres-exporter
+      TZ: ${TZ:-Asia/Manila}
+    volumes:
+      - ./.runtime/ssh/id_ed25519.pub:/run/ssh-pubkey/id_ed25519.pub:ro
+      - sshmon_fault_state:/var/lib/sshmon-faults:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null || test -f /var/lib/sshmon-faults/ssh-db-03.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-sink:
+    build:
+      context: ./mock-sink
+    image: sshmon-mock-sink:1.0.0
+    container_name: sshmon-mock-sink
+    restart: unless-stopped
+    depends_on:
+      sshmon-postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: sshmon-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-sshmon}
+      POSTGRES_USER: ${POSTGRES_USER:-sshmon_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      SSHMON_HMAC_SECRET: ${SSHMON_HMAC_SECRET:?SSHMON_HMAC_SECRET is required}
+      SSHMON_API_TOKEN: ${SSHMON_API_TOKEN:?SSHMON_API_TOKEN is required}
+      N8N_INTERNAL_WEBHOOK_BASE: http://sshmon-n8n:5678
+      FAULT_STATE_DIR: /var/lib/sshmon-faults
+      TZ: ${TZ:-Asia/Manila}
+    ports:
+      - "127.0.0.1:${MOCK_SINK_HOST_PORT:-8102}:8102"
+    volumes:
+      - sshmon_fault_state:/var/lib/sshmon-faults:rw
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8102/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  sshmon-grafana:
+    image: grafana/grafana-oss:13.0.2
+    container_name: sshmon-grafana
+    restart: unless-stopped
+    depends_on:
+      sshmon-postgres:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_HTTP_PORT: 3000
+      POSTGRES_DB: ${POSTGRES_DB:-sshmon}
+      POSTGRES_USER: ${POSTGRES_USER:-sshmon_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TZ: ${TZ:-Asia/Manila}
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3004}:3000"
+    volumes:
+      - sshmon_grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  sshmon-n8n:
+    image: n8nio/n8n:latest
+    container_name: sshmon-n8n
+    profiles: ["standalone"]
+    restart: unless-stopped
+    depends_on:
+      sshmon-postgres:
+        condition: service_healthy
+      ssh-web-01:
+        condition: service_healthy
+      ssh-api-02:
+        condition: service_healthy
+      ssh-db-03:
+        condition: service_healthy
+    environment:
+      N8N_HOST: 127.0.0.1
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://127.0.0.1:${N8N_HOST_PORT:-5682}/
+      N8N_SECURE_COOKIE: "false"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
+      GENERIC_TIMEZONE: ${TZ:-Asia/Manila}
+      TZ: ${TZ:-Asia/Manila}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: "crypto"
+      SSHMON_HMAC_SECRET: ${SSHMON_HMAC_SECRET:?SSHMON_HMAC_SECRET is required}
+      SSHMON_API_TOKEN: ${SSHMON_API_TOKEN:?SSHMON_API_TOKEN is required}
+      CPU_WARN_PCT: ${CPU_WARN_PCT:-75}
+      CPU_CRIT_PCT: ${CPU_CRIT_PCT:-85}
+      RAM_WARN_PCT: ${RAM_WARN_PCT:-75}
+      RAM_CRIT_PCT: ${RAM_CRIT_PCT:-85}
+      DISK_WARN_PCT: ${DISK_WARN_PCT:-80}
+      DISK_CRIT_PCT: ${DISK_CRIT_PCT:-85}
+      FLAP_CONSECUTIVE_BREACHES: ${FLAP_CONSECUTIVE_BREACHES:-2}
+      ALERT_COOLDOWN_SECONDS: ${ALERT_COOLDOWN_SECONDS:-300}
+      SAMPLE_RETENTION_DAYS: ${SAMPLE_RETENTION_DAYS:-30}
+    ports:
+      - "127.0.0.1:${N8N_HOST_PORT:-5682}:5678"
+    volumes:
+      - sshmon_n8n_data:/home/node/.n8n
+      - ./.runtime/ssh:/home/node/.ssh-ephemeral:ro
+      - ./workflows:/workflows:ro
+    networks:
+      - sshmon_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

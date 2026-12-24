@@ -1,0 +1,22 @@
+# Runtime secrets and ephemeral SSH keys (NEVER commit)
+.env
+.runtime/
+*.pem
+*.key
+id_ed25519
+id_ed25519.pub
+id_rsa
+id_rsa.pub
+
+# Python / Node / OS caches
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Temporary build / recording artifacts
+*.tmp
+*.webm
+*.log
